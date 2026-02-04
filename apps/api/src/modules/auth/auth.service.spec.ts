@@ -4,6 +4,9 @@ import { PrismaService } from '../../common/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { UnauthorizedException } from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
+
+jest.mock('bcryptjs');
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -85,21 +88,24 @@ describe('AuthService', () => {
         id: '1',
         email: 'test@example.com',
         name: 'Test User',
-        password: '$2a$10$abcdefghijklmnopqrstuvwxyz',
+        password: 'hashed-password',
         createdAt: new Date(),
         updatedAt: new Date(),
       };
 
       mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
 
       const result = await service.login('test@example.com', 'password123');
 
       expect(result).toHaveProperty('user');
       expect(result).toHaveProperty('accessToken');
+      expect(bcrypt.compare).toHaveBeenCalledWith('password123', 'hashed-password');
     });
 
     it('should throw error for invalid credentials', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(null);
+      (bcrypt.compare as jest.Mock).mockResolvedValue(false);
 
       await expect(service.login('test@example.com', 'wrong')).rejects.toThrow(
         UnauthorizedException,
